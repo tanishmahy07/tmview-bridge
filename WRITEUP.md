@@ -1,7 +1,7 @@
-# TMview Live Data Bridge — write-up (DRAFT: fill every TODO before sending)
+# TMview Live Data Bridge — write-up
 
 **Live URLs:** https://tmview-bridge.vercel.app/search?q=nike&page=1 · https://tmview-bridge.vercel.app/health
-**Code:** TODO GitHub link
+**Code:** https://github.com/tanishmahy07/tmview-bridge
 
 ## a. How I found the data endpoint
 I opened `https://www.tmdn.org/tmview/`, searched `nike`, and watched the Network tab (Fetch/XHR).
