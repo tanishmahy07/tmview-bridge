@@ -1,0 +1,7 @@
+.env
+.env.*
+*.pdf
+tests/
+template.yaml
+local_server.py
+__pycache__/

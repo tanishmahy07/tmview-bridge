@@ -1,0 +1,12 @@
+.env
+.aws-sam/
+__pycache__/
+*.pyc
+*.pdf
+samconfig.toml
+.env.*
+!.env.example
+
+.vercel
+.env*
+!.env.example

@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: TMview live data bridge - GET /search and GET /health via rotating proxy
+
+Parameters:
+  ProxySecretArn:
+    Type: String
+    Description: ARN of a Secrets Manager secret whose SecretString is the comma-separated PROXY_URLS
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:      # protect TMview (and our proxy bill) from floods
+        ThrottlingRateLimit: 2
+        ThrottlingBurstLimit: 5
+
+  BridgeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Handler: app.handler.lambda_handler
+      CodeUri: src/
+      Timeout: 40
+      MemorySize: 256
+      # Lambda reserved concurrency would cap parallel upstream calls, but new AWS
+      # accounts often can't reserve any - API throttling above does the job instead.
+      Environment:
+        Variables:
+          PROXY_SECRET_ARN: !Ref ProxySecretArn
+          MIN_INTERVAL_S: "1.5"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref ProxySecretArn
+      Events:
+        Search:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /search, Method: GET }
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /health, Method: GET }
+
+Outputs:
+  BaseUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
