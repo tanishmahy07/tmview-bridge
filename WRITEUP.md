@@ -45,18 +45,20 @@ asks for only a few.
 Webshare free plan: 10 datacenter IPs with USER:PASS auth. Why: free, no card needed, and a fixed
 list lets me control rotation in code and know which IP each request used.
 Rotation: `PROXY_URLS` is a list. Each request takes the next proxy round-robin, starting from a random
-index per container, and a failed attempt retries once on the *next* proxy. The IP check, the session
+index per instance, and a failed attempt retries once on the *next* proxy. The IP check, the session
 priming and the TMview POST all use **one opener**, so `egress_ip` is the IP the TMview call left from.
-Evidence (local run, 2 Dec): three `/health` calls → `38.154.185.97`, `191.96.254.138`, `198.46.161.42`.
+
+**Evidence** (local run, 2 Dec): three `/health` calls → `38.154.185.97`, `191.96.254.138`, `198.46.161.42`.
 Without the proxy my IP is a different one. Direct POST → F5 "Request Rejected" HTML.
 Via proxy `/search?q=nike` → 200 JSON, `egress_ip: 45.38.107.97`.
-Deployed (Vercel): `/health` twice → `198.46.161.42`, then `64.137.10.153`. `/search?q=nike` → 200 in 3.9 s, 15,989 results, `egress_ip: 104.164.49.38`. These are proxy IPs, not Vercel's.
+
+**Deployed (Vercel):** `/health` twice → `198.46.161.42`, then `64.137.10.153`. `/search?q=nike` → 200 in 3.9 s, 15,989 results, `egress_ip: 104.164.49.38`. These are proxy IPs, not Vercel's.
 
 ## d. Deployment and secrets
 Live on **Vercel serverless functions** (Python, stdlib only). I don't currently have a working AWS
-account, so I deployed with Vercel, which is also serverless (one function per endpoint). The core
-code is a Lambda handler (`src/app/handler.py`). `api/*.py` only turns a Vercel request into a Lambda
-event, and `template.yaml` (SAM + Secrets Manager) is included so the same code can go to
+account, so I deployed with Vercel, which is also serverless. The core code is a Lambda handler
+(`src/app/handler.py`). `api/index.py` is a small WSGI app that only turns a Vercel request into a
+Lambda event, and `template.yaml` (SAM + Secrets Manager) is included so the same code can go to
 Lambda + API Gateway unchanged.
 Secrets: the proxy list is a Vercel encrypted environment variable (`PROXY_URLS`). Locally it's in a
 git-ignored `.env`, and `.vercelignore` keeps that file out of the upload. Logs show host:port only,
@@ -68,7 +70,7 @@ SAM version has through API Gateway throttling.
 - I don't know exactly which signal the firewall checks, and it could change without notice.
   When it rejects a request, the API returns a 502 with the support ID and never returns stale or made-up data.
 - These are datacenter proxies, not residential ones. If TMview starts blocking them, residential proxies would be the next step.
-- The polite delay is per Lambda container, not global. A shared limiter (DynamoDB or Redis) would be needed for a hard cap.
+- The polite delay is per serverless instance, not global. A shared limiter (DynamoDB or Redis) would be needed for a hard cap.
 - Each `/search` makes 3 outbound requests (IP echo, priming GET, POST). With more time I'd reuse a warm session per proxy.
 - Only basic name search (`criteria=C`). No office, class or status filters yet.
 - `MAX_PAGE=50` is my own cap, not TMview's.
